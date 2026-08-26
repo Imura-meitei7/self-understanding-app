@@ -51,6 +51,7 @@ export default function Home() {
     step5: {
       actionChoices: [] as string[],
       selectedAction: '',
+      customAction: '', // 追加：自分ならどうするかの自由記述
       resultPrediction: '',
       whyGoodReason: ''
     },
@@ -136,7 +137,7 @@ JSON形式のみで出力してください:
         step2: { emotion: '', reason: '' },
         step3: { emotion: '', reason: '' },
         step4: { summary: '' },
-        step5: { actionChoices: [], selectedAction: '', resultPrediction: '', whyGoodReason: '' },
+        step5: { actionChoices: [], selectedAction: '', customAction: '', resultPrediction: '', whyGoodReason: '' },
         step6: { strength: '', feedback: '' }
       });
       setStep(1);
@@ -225,7 +226,7 @@ ${learningData.scenario.content}
 
 【ルール】
 - 中学生が日常で実践しやすい具体的でポジティブな行動にする
-- 各選択肢は15〜25文字程度
+- 各選択肢は15〜30文字程度
 
 JSON形式で出力してください:
 { "actions": ["行動案1", "行動案2", "行動案3"] }
@@ -258,25 +259,32 @@ JSON形式で出力してください:
     }
   };
 
-  // STEP6レポート生成
+  // STEP6レポート生成（自由記述も統合してAIへ送る）
   const processStep6 = async () => {
     setLoading(true);
     let strengthText = '相手と自分の状況を客観的に整理できる力';
     let feedbackText = '状況や相手の気持ちを落ち着いて振り返ることができましたね！この振り返りの習慣が次の素敵な行動に繋がります。';
 
+    // 選択された行動と自由記述を合体させる
+    const actionSummary = [
+      learningData.step5.selectedAction ? `【選択した行動】${learningData.step5.selectedAction}` : '',
+      learningData.step5.customAction ? `【自分ならではの工夫・具体案】${learningData.step5.customAction}` : ''
+    ].filter(Boolean).join(' / ');
+
     try {
       if (apiKey) {
         const prompt = `
 以下の生徒の学習結果に対して、生徒の「強み・長所」と「温かいフィードバックメッセージ」を生成してください。
+特に生徒が自分で考えたオリジナルの行動案や工夫（具体案）がある場合は、それを大いに褒めて評価してください。
 
-【選んだ行動】 ${learningData.step5.selectedAction}
+【選択・記述された行動】 ${actionSummary}
 【予測される結果】 ${learningData.step5.resultPrediction}
 【その理由】 ${learningData.step5.whyGoodReason}
 
 JSON形式で出力してください:
 {
-  "strength": "強み（15文字程度）",
-  "feedback": "フィードバック文章（100文字程度）"
+  "strength": "強み（50文字程度）",
+  "feedback": "フィードバック文章（200文字程度）"
 }
 `;
 
@@ -304,7 +312,7 @@ JSON形式で出力してください:
         date: new Date().toLocaleDateString('ja-JP'),
         title: learningData.scenario.title || '振り返り学習',
         exp: 10,
-        selectedAction: learningData.step5.selectedAction,
+        selectedAction: actionSummary, // 自由記述も含めてログに保存
         strength: strengthText
       };
 
@@ -332,7 +340,7 @@ JSON形式で出力してください:
     try {
       if (!apiKey) return;
 
-      const historySummary = logs.map((l, i) => `学習${i + 1}: [タイトル] ${l.title} [選んだ行動] ${l.selectedAction} [強み] ${l.strength}`).join('\n');
+      const historySummary = logs.map((l, i) => `学習${i + 1}: [タイトル] ${l.title} [選んだ行動・自分案] ${l.selectedAction} [強み] ${l.strength}`).join('\n');
 
       const prompt = `
 あなたは中学生の成長を見守るカウンセラーAIです。
@@ -343,8 +351,8 @@ ${historySummary}
 
 JSON形式で出力してください:
 {
-  "summary": "行動パターンの特徴（20文字程度）",
-  "overallFeedback": "温かいメッセージ（150文字程度）"
+  "summary": "行動パターンの特徴（100文字程度）",
+  "overallFeedback": "温かいメッセージ（300文字程度）"
 }
 `;
 
@@ -367,6 +375,11 @@ JSON形式で出力してください:
       setAnalyzing(false);
     }
   };
+
+  // ボタン活性化条件の判定（選択肢を選ぶか、自分ならどうするかに入力があればOK）
+  const canProceedStep5 = 
+    (learningData.step5.selectedAction || learningData.step5.customAction.trim() !== '') &&
+    learningData.step5.resultPrediction.trim() !== '';
 
   return (
     <main className="min-h-screen bg-slate-100 p-4 md:p-6 text-slate-800">
@@ -416,7 +429,7 @@ JSON形式で出力してください:
                     <span className="font-bold text-indigo-600">+{log.exp} EXP</span>
                   </div>
                   <div className="font-bold text-slate-800">{log.title}</div>
-                  <div className="text-slate-600">選択した行動: {log.selectedAction}</div>
+                  <div className="text-slate-600">選択・記述した行動: {log.selectedAction}</div>
                   <div className="text-indigo-600 font-medium">発揮した強み: {log.strength}</div>
                 </div>
               ))}
@@ -660,20 +673,48 @@ JSON形式で出力してください:
                   <div className="space-y-5">
                     <div className="border-b pb-3">
                       <h2 className="text-base font-bold text-slate-800">STEP5: 試してみたい対応（行動選択）</h2>
-                      <p className="text-xs text-slate-500 mt-1">次につながる行動を選び、その結果を予測してみましょう。</p>
+                      <p className="text-xs text-slate-500 mt-1">選択肢から選ぶか、自分ならどうするか書いてみましょう。</p>
                     </div>
+
+                    {/* AI提案の選択肢 */}
                     <div className="space-y-2">
-                      <label className="text-xs font-bold text-slate-600">試してみたい行動を選択</label>
+                      <label className="text-xs font-bold text-slate-600">💡 試してみたい行動を選択（どれか1つ）</label>
                       {learningData.step5.actionChoices.map((act, idx) => (
                         <button
                           key={idx}
-                          onClick={() => setLearningData(p => ({ ...p, step5: { ...p.step5, selectedAction: act } }))}
+                          onClick={() => setLearningData(p => ({
+                            ...p,
+                            step5: {
+                              ...p.step5,
+                              selectedAction: p.step5.selectedAction === act ? '' : act
+                            }
+                          }))}
                           className={`w-full p-3.5 text-xs text-left rounded-xl border transition ${learningData.step5.selectedAction === act ? 'bg-indigo-600 text-white font-bold border-indigo-600' : 'bg-slate-50 hover:bg-slate-100 text-slate-700'}`}
                         >
                           {act}
                         </button>
                       ))}
                     </div>
+
+                    {/* 追加：自分ならどうするかの自由記述欄 */}
+                    <div className="space-y-2 pt-1 border-t border-slate-100">
+                      <label className="text-xs font-bold text-slate-600 flex items-center gap-1">
+                        <span>✍️</span> 自分ならどうするか（自由記述・任意）
+                      </label>
+                      <textarea
+                        value={learningData.step5.customAction}
+                        onChange={(e) => setLearningData(p => ({
+                          ...p,
+                          step5: { ...p.step5, customAction: e.target.value }
+                        }))}
+                        placeholder="例: 「ごめんね、次から気をつけるね」と最初に一言謝ってから理由を説明する"
+                        className="w-full p-3 border rounded-xl text-xs outline-none focus:ring-2 focus:ring-indigo-500 bg-slate-50 focus:bg-white"
+                        rows={2}
+                      />
+                      <p className="text-[11px] text-slate-400">※自分で考えた行動を書くと、AIがその工夫を詳しく分析・評価してくれます！</p>
+                    </div>
+
+                    {/* 結果予測 */}
                     <div className="space-y-2">
                       <label className="text-xs font-bold text-slate-600">その行動をとると、どうなると思いますか？（結果予測）</label>
                       <input
@@ -684,6 +725,8 @@ JSON形式で出力してください:
                         className="w-full p-3 border rounded-xl text-xs outline-none focus:ring-2 focus:ring-indigo-500"
                       />
                     </div>
+
+                    {/* 理由 */}
                     <div className="space-y-2">
                       <label className="text-xs font-bold text-slate-600">その行動が良いと思う理由は？</label>
                       <input
@@ -694,9 +737,10 @@ JSON形式で出力してください:
                         className="w-full p-3 border rounded-xl text-xs outline-none focus:ring-2 focus:ring-indigo-500"
                       />
                     </div>
+
                     <button
                       onClick={processStep6}
-                      disabled={loading || !learningData.step5.selectedAction || !learningData.step5.resultPrediction}
+                      disabled={loading || !canProceedStep5}
                       className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-xl text-sm transition disabled:bg-slate-300"
                     >
                       {loading ? '最終レポートを作成中...' : '学習を完了してレポートを見る'}
