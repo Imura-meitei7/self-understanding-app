@@ -76,12 +76,12 @@ export default function Home() {
 
   const apiKey = process.env.NEXT_PUBLIC_GEMINI_API_KEY || process.env.GEMINI_API_KEY || '';
 
-  // STEP1: 事例読み込み（直接Gemini API呼出し）
+  // STEP1: 事例読み込み
   const fetchScenario = async () => {
     setLoading(true);
     try {
       if (!apiKey) {
-        alert('APIキーが設定されていません。.env.local を確認してください。');
+        alert('APIキーが設定されていません。');
         return;
       }
 
@@ -158,7 +158,7 @@ JSON形式のみで出力してください:
     });
   };
 
-  // STEP4へ進む処理（要約の自動生成）
+  // STEP4要約処理
   const processStep4 = async () => {
     setLoading(true);
     let summaryText = '双方の状況や気持ちに行き違いがあり、お互いの状況が十分に伝わっていなかった可能性があります。';
@@ -207,7 +207,7 @@ JSON形式で出力してください:
     }
   };
 
-  // STEP5へ進む処理（行動選択肢の生成）
+  // STEP5行動案生成
   const processStep5 = async () => {
     setLoading(true);
     let choices = [
@@ -258,7 +258,7 @@ JSON形式で出力してください:
     }
   };
 
-  // STEP6へ進む処理（レポート＆強みの判定）
+  // STEP6レポート生成
   const processStep6 = async () => {
     setLoading(true);
     let strengthText = '相手と自分の状況を客観的に整理できる力';
@@ -299,7 +299,6 @@ JSON形式で出力してください:
     } catch (e) {
       console.error(e);
     } finally {
-      // ログの保存
       const newLog: HistoryLog = {
         id: Date.now().toString(),
         date: new Date().toLocaleDateString('ja-JP'),
@@ -331,13 +330,7 @@ JSON形式で出力してください:
     }
     setAnalyzing(true);
     try {
-      if (!apiKey) {
-        setAnalysisResult({
-          summary: '相手を気遣いつつ冷静に対処する力に長けています',
-          overallFeedback: 'これまでの取り組みを見ると、トラブルに対して慌てず、相手の気持ちと自分の行動をバランスよく考えられていることがよく分かります。'
-        });
-        return;
-      }
+      if (!apiKey) return;
 
       const historySummary = logs.map((l, i) => `学習${i + 1}: [タイトル] ${l.title} [選んだ行動] ${l.selectedAction} [強み] ${l.strength}`).join('\n');
 
@@ -366,94 +359,48 @@ JSON形式で出力してください:
 
       if (res.ok) {
         const result = await res.json();
-        const parsed = JSON.parse(result.candidates[0].content.parts[0].text);
-        setAnalysisResult(parsed);
-      } else {
-        throw new Error('分析エラー');
+        setAnalysisResult(JSON.parse(result.candidates[0].content.parts[0].text));
       }
     } catch (e) {
       console.error(e);
-      setAnalysisResult({
-        summary: '周りを気遣いつつ冷静に問題解決に向き合える力があります',
-        overallFeedback: 'これまでの取り組みを見ると、トラブルに対して慌てず、相手の気持ちと自分の行動をバランスよく考えられていることがよく分かります。'
-      });
     } finally {
       setAnalyzing(false);
     }
   };
 
   return (
-    <main className="min-h-screen bg-slate-50 p-4 md:p-6 text-slate-800">
-      <div className="max-w-4xl mx-auto space-y-4">
+    <main className="min-h-screen bg-slate-100 p-4 md:p-6 text-slate-800">
+      <div className="max-w-7xl mx-auto space-y-4">
         {/* ヘッダー */}
         <div className="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-col md:flex-row justify-between items-center gap-3">
           <div className="flex items-center gap-3 w-full md:w-auto justify-between md:justify-start">
-            <span className="text-sm font-semibold text-indigo-600 bg-indigo-50 px-3 py-1 rounded-full border border-indigo-100">
-              ステップ {step} / 6
-            </span>
+            <h1 className="font-bold text-slate-800 text-base">自立活動支援アプリ</h1>
             <button
               onClick={() => setShowCalendar(!showCalendar)}
               className="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium px-3 py-1.5 rounded-lg transition flex items-center gap-1.5"
             >
-              <span>📅</span> {showCalendar ? '学習に戻る' : `学習カレンダー (${logs.length})`}
+              <span>📅</span> {showCalendar ? '学習画面に戻る' : `学習カレンダー (${logs.length})`}
             </button>
           </div>
-          <div className="text-sm font-bold text-slate-700 self-end md:self-center">
+          <div className="text-sm font-bold text-slate-700">
             獲得EXP : <span className="text-indigo-600 text-xl font-black">{exp}</span>
           </div>
         </div>
 
-        {/* ステップバーナビゲーション */}
-        {!showCalendar && (
-          <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between text-xs font-semibold text-slate-400 overflow-x-auto">
-            {[1, 2, 3, 4, 5, 6].map((s) => (
-              <div
-                key={s}
-                className={`flex items-center gap-1 px-2 py-1 rounded-md transition ${
-                  step === s
-                    ? 'bg-indigo-600 text-white font-bold'
-                    : step > s
-                    ? 'text-indigo-600 font-medium'
-                    : ''
-                }`}
-              >
-                <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[10px] ${step === s ? 'bg-white text-indigo-600' : step > s ? 'bg-indigo-100 text-indigo-600' : 'bg-slate-200 text-slate-500'}`}>
-                  {s}
-                </span>
-                <span className="whitespace-nowrap">
-                  {s === 1 && '事実'}
-                  {s === 2 && 'Aさん気持ち'}
-                  {s === 3 && '相手気持ち'}
-                  {s === 4 && 'AI整理'}
-                  {s === 5 && '行動選択'}
-                  {s === 6 && 'レポート'}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* メインコンテンツエリア */}
+        {/* メイン画面 */}
         {showCalendar ? (
-          /* カレンダーモジュール */
+          /* カレンダー表示 */
           <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 space-y-6">
             <div className="flex justify-between items-center">
-              <div>
-                <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
-                  <span>📅</span> 学習ログ＆自己理解カレンダー
-                </h2>
-                <p className="text-xs text-slate-500 mt-1">これまでの学習履歴とあなたの強みの蓄積です。</p>
-              </div>
+              <h2 className="text-lg font-bold text-slate-800">📅 学習ログ＆自己理解カレンダー</h2>
               <button
                 onClick={analyzeHistory}
                 disabled={analyzing}
-                className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-4 py-2 rounded-lg transition shadow-sm disabled:bg-slate-300"
+                className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-4 py-2 rounded-lg transition disabled:bg-slate-300"
               >
-                {analyzing ? 'AI分析中...' : '🤖 全体傾向をAI分析'}
+                {analyzing ? '分析中...' : '🤖 全体傾向をAI分析'}
               </button>
             </div>
-
-            {/* AI分析結果の表示 */}
             {analysisResult && (
               <div className="bg-indigo-50 border border-indigo-100 rounded-xl p-4 space-y-2">
                 <div className="text-xs font-bold text-indigo-700">【あなたの行動傾向・強み】</div>
@@ -461,236 +408,326 @@ JSON形式で出力してください:
                 <p className="text-xs text-slate-700 leading-relaxed">{analysisResult.overallFeedback}</p>
               </div>
             )}
-
-            {/* ログ一覧 */}
             <div className="space-y-3">
-              {logs.length === 0 ? (
-                <p className="text-xs text-slate-400 text-center py-8">まだ学習ログがありません。</p>
-              ) : (
-                logs.map((log) => (
-                  <div key={log.id} className="border border-slate-100 bg-slate-50 rounded-lg p-3 text-xs space-y-1">
-                    <div className="flex justify-between text-slate-400">
-                      <span>{log.date}</span>
-                      <span className="font-bold text-indigo-600">+{log.exp} EXP</span>
-                    </div>
-                    <div className="font-bold text-slate-800">{log.title}</div>
-                    <div className="text-slate-600">選択した行動: {log.selectedAction}</div>
-                    <div className="text-indigo-600 font-medium">発揮した強み: {log.strength}</div>
+              {logs.map((log) => (
+                <div key={log.id} className="border border-slate-100 bg-slate-50 rounded-lg p-3 text-xs space-y-1">
+                  <div className="flex justify-between text-slate-400">
+                    <span>{log.date}</span>
+                    <span className="font-bold text-indigo-600">+{log.exp} EXP</span>
                   </div>
-                ))
-              )}
+                  <div className="font-bold text-slate-800">{log.title}</div>
+                  <div className="text-slate-600">選択した行動: {log.selectedAction}</div>
+                  <div className="text-indigo-600 font-medium">発揮した強み: {log.strength}</div>
+                </div>
+              ))}
             </div>
           </div>
         ) : (
-          /* STEP 1〜6 学習画面 */
-          <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
-            {/* STEP 1 */}
-            {step === 1 && (
-              <div className="space-y-4">
-                <h2 className="text-base font-bold text-slate-800">STEP1: 実際に起こった事実にチェックを入れよう</h2>
+          /* 2カラム表示 (PC・タブレット向け) */
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            {/* 左カラム（参照パネル） */}
+            <div className="lg:col-span-5 space-y-4">
+              <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-5 space-y-4 sticky top-6">
+                <div className="border-b pb-3 flex items-center justify-between">
+                  <h2 className="font-bold text-sm text-slate-700 flex items-center gap-2">
+                    <span>📖</span> 事例と整理データの確認
+                  </h2>
+                  <span className="text-xs bg-indigo-50 text-indigo-600 px-2.5 py-1 rounded-full font-bold">
+                    STEP {step} / 6
+                  </span>
+                </div>
+
+                {/* ① 事例本文 */}
                 {learningData.scenario.content ? (
-                  <div className="space-y-4">
-                    <div className="bg-slate-50 p-4 rounded-lg border border-slate-200 text-sm leading-relaxed">
-                      <div className="font-bold text-indigo-600 mb-1">{learningData.scenario.title}</div>
+                  <div className="bg-slate-50 p-4 rounded-lg border border-slate-200 space-y-2">
+                    <div className="font-bold text-xs text-indigo-600">【事例】{learningData.scenario.title}</div>
+                    <p className="text-xs leading-relaxed text-slate-700 whitespace-pre-wrap">
                       {learningData.scenario.content}
-                    </div>
-                    <div className="space-y-2">
-                      <div className="text-xs font-bold text-slate-600">【事実の選択肢】</div>
-                      {learningData.scenario.factChoices.map((choice, idx) => (
-                        <label key={idx} className="flex items-center gap-3 p-3 border rounded-lg hover:bg-slate-50 cursor-pointer text-xs">
-                          <input
-                            type="checkbox"
-                            checked={learningData.selectedFacts.includes(choice.text)}
-                            onChange={() => toggleFact(choice.text)}
-                            className="w-4 h-4 text-indigo-600 rounded"
-                          />
-                          <span>{choice.text}</span>
-                        </label>
-                      ))}
-                    </div>
-                    <button
-                      onClick={() => setStep(2)}
-                      disabled={learningData.selectedFacts.length === 0}
-                      className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-lg text-sm transition disabled:bg-slate-300"
-                    >
-                      次へ（Aさんの気持ち）
-                    </button>
+                    </p>
                   </div>
                 ) : (
-                  <div className="text-center py-8 space-y-4">
-                    <p className="text-xs text-slate-500">新しい事例をAIで生成して学習を開始します。</p>
-                    <button
-                      onClick={fetchScenario}
-                      disabled={loading}
-                      className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-6 py-3 rounded-lg text-sm transition disabled:bg-slate-300"
-                    >
-                      {loading ? '事例を生成中...' : '学習を開始する'}
-                    </button>
+                  <div className="bg-slate-50 p-6 rounded-lg border border-dashed border-slate-300 text-center text-xs text-slate-400">
+                    右側の「事例を生成して始める」ボタンを押すと、ここに事例が表示されます。
+                  </div>
+                )}
+
+                {/* ② 整理ログ */}
+                <div className="space-y-3 pt-2">
+                  <div className="text-xs font-bold text-slate-500 border-b pb-1">これまでの整理状況</div>
+                  
+                  {/* 事実 */}
+                  <div className="text-xs space-y-1">
+                    <span className="font-bold text-slate-600">・確認した事実:</span>
+                    {learningData.selectedFacts.length > 0 ? (
+                      <ul className="list-disc pl-4 text-slate-700 space-y-0.5">
+                        {learningData.selectedFacts.map((f, i) => <li key={i}>{f}</li>)}
+                      </ul>
+                    ) : (
+                      <span className="text-slate-400 pl-2">未選択</span>
+                    )}
+                  </div>
+
+                  {/* Aさんの気持ち */}
+                  <div className="text-xs space-y-0.5">
+                    <span className="font-bold text-slate-600">・Aさんの気持ち:</span>{' '}
+                    {learningData.step2.emotion ? (
+                      <span className="text-slate-800 font-medium">{learningData.step2.emotion} （理由: {learningData.step2.reason}）</span>
+                    ) : (
+                      <span className="text-slate-400">未入力</span>
+                    )}
+                  </div>
+
+                  {/* 相手の気持ち */}
+                  <div className="text-xs space-y-0.5">
+                    <span className="font-bold text-slate-600">・{learningData.scenario.opponentName || '相手'}の気持ち:</span>{' '}
+                    {learningData.step3.emotion ? (
+                      <span className="text-slate-800 font-medium">{learningData.step3.emotion} （理由: {learningData.step3.reason}）</span>
+                    ) : (
+                      <span className="text-slate-400">未入力</span>
+                    )}
+                  </div>
+                </div>
+
+                {/* ③ STEP4 AI整理メッセージ */}
+                {learningData.step4.summary && (
+                  <div className="bg-indigo-50 border border-indigo-100 p-3.5 rounded-lg space-y-1 mt-2">
+                    <div className="text-[11px] font-bold text-indigo-700 flex items-center gap-1">
+                      <span>🤖</span> AIによる状況の整理
+                    </div>
+                    <p className="text-xs text-indigo-950 leading-relaxed font-medium">
+                      {learningData.step4.summary}
+                    </p>
                   </div>
                 )}
               </div>
-            )}
+            </div>
 
-            {/* STEP 2 */}
-            {step === 2 && (
-              <div className="space-y-4">
-                <h2 className="text-base font-bold text-slate-800">STEP2: Aさん（自分）の気持ちと理由を選ぼう</h2>
-                <div className="space-y-2">
-                  <label className="text-xs font-bold text-slate-600">どんな気持ちになりましたか？</label>
-                  <div className="grid grid-cols-2 gap-2">
-                    {EMOTION_OPTIONS.map((emo) => (
-                      <button
-                        key={emo}
-                        onClick={() => setLearningData(p => ({ ...p, step2: { ...p.step2, emotion: emo } }))}
-                        className={`p-2.5 text-xs rounded-lg border transition ${learningData.step2.emotion === emo ? 'bg-indigo-600 text-white font-bold' : 'bg-slate-50 hover:bg-slate-100'}`}
-                      >
-                        {emo}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <label className="text-xs font-bold text-slate-600">そう思った理由は？</label>
-                  <textarea
-                    value={learningData.step2.reason}
-                    onChange={(e) => setLearningData(p => ({ ...p, step2: { ...p.step2, reason: e.target.value } }))}
-                    placeholder="例: 急に言われてびっくりしたから"
-                    className="w-full p-3 border rounded-lg text-xs focus:ring-2 focus:ring-indigo-500 outline-none"
-                    rows={3}
-                  />
-                </div>
-                <button
-                  onClick={() => setStep(3)}
-                  disabled={!learningData.step2.emotion || !learningData.step2.reason}
-                  className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-lg text-sm transition disabled:bg-slate-300"
-                >
-                  次へ（相手の気持ち）
-                </button>
-              </div>
-            )}
-
-            {/* STEP 3 */}
-            {step === 3 && (
-              <div className="space-y-4">
-                <h2 className="text-base font-bold text-slate-800">STEP3: {learningData.scenario.opponentName}の気持ちと理由を推測しよう</h2>
-                <div className="space-y-2">
-                  <label className="text-xs font-bold text-slate-600">{learningData.scenario.opponentName}はどんな気持ちだったと思いますか？</label>
-                  <div className="grid grid-cols-2 gap-2">
-                    {EMOTION_OPTIONS.map((emo) => (
-                      <button
-                        key={emo}
-                        onClick={() => setLearningData(p => ({ ...p, step3: { ...p.step3, emotion: emo } }))}
-                        className={`p-2.5 text-xs rounded-lg border transition ${learningData.step3.emotion === emo ? 'bg-indigo-600 text-white font-bold' : 'bg-slate-50 hover:bg-slate-100'}`}
-                      >
-                        {emo}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <label className="text-xs font-bold text-slate-600">そう推測した理由は？</label>
-                  <textarea
-                    value={learningData.step3.reason}
-                    onChange={(e) => setLearningData(p => ({ ...p, step3: { ...p.step3, reason: e.target.value } }))}
-                    placeholder="例: 相手も時間に追われてあせっていたのかもしれない"
-                    className="w-full p-3 border rounded-lg text-xs focus:ring-2 focus:ring-indigo-500 outline-none"
-                    rows={3}
-                  />
-                </div>
-                <button
-                  onClick={processStep4}
-                  disabled={loading || !learningData.step3.emotion || !learningData.step3.reason}
-                  className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-lg text-sm transition disabled:bg-slate-300"
-                >
-                  {loading ? 'AIが整理中...' : '次へ（AI整理）'}
-                </button>
-              </div>
-            )}
-
-            {/* STEP 4 */}
-            {step === 4 && (
-              <div className="space-y-4">
-                <h2 className="text-base font-bold text-slate-800">STEP4: 状況と双方の気持ちの整理（AI分析）</h2>
-                <div className="bg-indigo-50 border border-indigo-100 p-4 rounded-lg space-y-2">
-                  <div className="text-xs font-bold text-indigo-700">🤖 AIによる整理結果</div>
-                  <p className="text-xs text-indigo-950 leading-relaxed">{learningData.step4.summary}</p>
-                </div>
-                <button
-                  onClick={processStep5}
-                  disabled={loading}
-                  className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-lg text-sm transition disabled:bg-slate-300"
-                >
-                  {loading ? '行動案を作成中...' : '次へ（行動選択）'}
-                </button>
-              </div>
-            )}
-
-            {/* STEP 5 */}
-            {step === 5 && (
-              <div className="space-y-4">
-                <h2 className="text-base font-bold text-slate-800">STEP5: 次につながる行動を選択しよう</h2>
-                <div className="space-y-2">
-                  <label className="text-xs font-bold text-slate-600">どんな行動をとりますか？</label>
-                  {learningData.step5.actionChoices.map((act, idx) => (
-                    <button
-                      key={idx}
-                      onClick={() => setLearningData(p => ({ ...p, step5: { ...p.step5, selectedAction: act } }))}
-                      className={`w-full p-3 text-xs text-left rounded-lg border transition ${learningData.step5.selectedAction === act ? 'bg-indigo-600 text-white font-bold' : 'bg-slate-50 hover:bg-slate-100'}`}
-                    >
-                      {act}
-                    </button>
-                  ))}
-                </div>
-                <div className="space-y-2">
-                  <label className="text-xs font-bold text-slate-600">その行動をとると、どうなると思いますか？（結果予測）</label>
-                  <input
-                    type="text"
-                    value={learningData.step5.resultPrediction}
-                    onChange={(e) => setLearningData(p => ({ ...p, step5: { ...p.step5, resultPrediction: e.target.value } }))}
-                    placeholder="例: お互いに冷静に話ができるようになる"
-                    className="w-full p-3 border rounded-lg text-xs outline-none focus:ring-2 focus:ring-indigo-500"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <label className="text-xs font-bold text-slate-600">その行動が良いと思う理由は？</label>
-                  <input
-                    type="text"
-                    value={learningData.step5.whyGoodReason}
-                    onChange={(e) => setLearningData(p => ({ ...p, step5: { ...p.step5, whyGoodReason: e.target.value } }))}
-                    placeholder="例: 自分の気持ちも相手の気持ちも大切にできるから"
-                    className="w-full p-3 border rounded-lg text-xs outline-none focus:ring-2 focus:ring-indigo-500"
-                  />
-                </div>
-                <button
-                  onClick={processStep6}
-                  disabled={loading || !learningData.step5.selectedAction || !learningData.step5.resultPrediction}
-                  className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-lg text-sm transition disabled:bg-slate-300"
-                >
-                  {loading ? 'レポートを作成中...' : '学習を完了してレポートを見る'}
-                </button>
-              </div>
-            )}
-
-            {/* STEP 6 */}
-            {step === 6 && (
-              <div className="space-y-6 text-center">
-                <div className="text-4xl">🎉</div>
-                <h2 className="text-lg font-bold text-slate-800">学習完了レポート</h2>
+            {/* 右カラム（操作ワークエリア） */}
+            <div className="lg:col-span-7 space-y-4">
+              <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 min-h-[500px]">
                 
-                <div className="bg-indigo-50 border border-indigo-100 p-4 rounded-xl text-left space-y-3">
-                  <div className="text-xs font-bold text-indigo-700">今回あつまった強み</div>
-                  <div className="text-sm font-bold text-indigo-900">{learningData.step6.strength}</div>
-                  <p className="text-xs text-slate-700 leading-relaxed">{learningData.step6.feedback}</p>
-                </div>
+                {/* STEP 1 */}
+                {step === 1 && (
+                  <div className="space-y-5">
+                    <div className="border-b pb-3">
+                      <h2 className="text-base font-bold text-slate-800">STEP1: 実際に起こった「事実」を選ぼう</h2>
+                      <p className="text-xs text-slate-500 mt-1">思い込みや感情ではなく、客観的に起こった事実だけにチェックを入れてください。</p>
+                    </div>
 
-                <button
-                  onClick={fetchScenario}
-                  className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-lg text-sm transition"
-                >
-                  次の学習をはじめる
-                </button>
+                    {learningData.scenario.content ? (
+                      <div className="space-y-4">
+                        <div className="space-y-2">
+                          {learningData.scenario.factChoices.map((choice, idx) => (
+                            <label key={idx} className="flex items-center gap-3 p-3.5 border rounded-xl hover:bg-slate-50 cursor-pointer text-xs transition">
+                              <input
+                                type="checkbox"
+                                checked={learningData.selectedFacts.includes(choice.text)}
+                                onChange={() => toggleFact(choice.text)}
+                                className="w-4 h-4 text-indigo-600 rounded"
+                              />
+                              <span className="text-slate-700 font-medium">{choice.text}</span>
+                            </label>
+                          ))}
+                        </div>
+                        <button
+                          onClick={() => setStep(2)}
+                          disabled={learningData.selectedFacts.length === 0}
+                          className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-xl text-sm transition disabled:bg-slate-300"
+                        >
+                          次へ（Aさんの気持ちを考える）
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="text-center py-12 space-y-4">
+                        <p className="text-xs text-slate-500">新しい事例を生成して自立活動の振り返りを始めます。</p>
+                        <button
+                          onClick={fetchScenario}
+                          disabled={loading}
+                          className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-8 py-3.5 rounded-xl text-sm transition disabled:bg-slate-300 shadow-sm"
+                        >
+                          {loading ? '事例を生成中...' : '事例を生成して始める'}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* STEP 2 */}
+                {step === 2 && (
+                  <div className="space-y-5">
+                    <div className="border-b pb-3">
+                      <h2 className="text-base font-bold text-slate-800">STEP2: Aさん（自分）の気持ちと理由</h2>
+                      <p className="text-xs text-slate-500 mt-1">場面が起きたとき、Aさんはどんな気持ちだったでしょうか？</p>
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-xs font-bold text-slate-600">気持ちを選択</label>
+                      <div className="grid grid-cols-2 gap-2">
+                        {EMOTION_OPTIONS.map((emo) => (
+                          <button
+                            key={emo}
+                            onClick={() => setLearningData(p => ({ ...p, step2: { ...p.step2, emotion: emo } }))}
+                            className={`p-3 text-xs rounded-xl border transition ${learningData.step2.emotion === emo ? 'bg-indigo-600 text-white font-bold border-indigo-600' : 'bg-slate-50 hover:bg-slate-100 text-slate-700'}`}
+                          >
+                            {emo}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-xs font-bold text-slate-600">そう思った理由は？</label>
+                      <textarea
+                        value={learningData.step2.reason}
+                        onChange={(e) => setLearningData(p => ({ ...p, step2: { ...p.step2, reason: e.target.value } }))}
+                        placeholder="例: 急に強い口調で言われて驚いたから"
+                        className="w-full p-3 border rounded-xl text-xs outline-none focus:ring-2 focus:ring-indigo-500"
+                        rows={3}
+                      />
+                    </div>
+                    <button
+                      onClick={() => setStep(3)}
+                      disabled={!learningData.step2.emotion || !learningData.step2.reason}
+                      className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-xl text-sm transition disabled:bg-slate-300"
+                    >
+                      次へ（相手の気持ちを推測する）
+                    </button>
+                  </div>
+                )}
+
+                {/* STEP 3 */}
+                {step === 3 && (
+                  <div className="space-y-5">
+                    <div className="border-b pb-3">
+                      <h2 className="text-base font-bold text-slate-800">STEP3: {learningData.scenario.opponentName}の気持ちと理由</h2>
+                      <p className="text-xs text-slate-500 mt-1">相手の立場に立って、気持ちやその背景を推測してみましょう。</p>
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-xs font-bold text-slate-600">{learningData.scenario.opponentName}の気持ちを選択</label>
+                      <div className="grid grid-cols-2 gap-2">
+                        {EMOTION_OPTIONS.map((emo) => (
+                          <button
+                            key={emo}
+                            onClick={() => setLearningData(p => ({ ...p, step3: { ...p.step3, emotion: emo } }))}
+                            className={`p-3 text-xs rounded-xl border transition ${learningData.step3.emotion === emo ? 'bg-indigo-600 text-white font-bold border-indigo-600' : 'bg-slate-50 hover:bg-slate-100 text-slate-700'}`}
+                          >
+                            {emo}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-xs font-bold text-slate-600">そう推測した理由は？</label>
+                      <textarea
+                        value={learningData.step3.reason}
+                        onChange={(e) => setLearningData(p => ({ ...p, step3: { ...p.step3, reason: e.target.value } }))}
+                        placeholder="例: 相手も時間に追われてあせっていたのかもしれない"
+                        className="w-full p-3 border rounded-xl text-xs outline-none focus:ring-2 focus:ring-indigo-500"
+                        rows={3}
+                      />
+                    </div>
+                    <button
+                      onClick={processStep4}
+                      disabled={loading || !learningData.step3.emotion || !learningData.step3.reason}
+                      className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-xl text-sm transition disabled:bg-slate-300"
+                    >
+                      {loading ? 'AIが状況を整理中...' : '次へ（AI整理）'}
+                    </button>
+                  </div>
+                )}
+
+                {/* STEP 4 */}
+                {step === 4 && (
+                  <div className="space-y-5">
+                    <div className="border-b pb-3">
+                      <h2 className="text-base font-bold text-slate-800">STEP4: 整理完了（確認）</h2>
+                      <p className="text-xs text-slate-500 mt-1">左側のパネルにAIによる要約メッセージが追加されました。内容を確認してみましょう。</p>
+                    </div>
+                    <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 text-xs text-slate-600 leading-relaxed">
+                      これまでの「事実」「お互いの気持ち」を整理しました。左側の青い枠線エリアにAIによる整理文章が表示されています。確認できたら次の行動選択へ進みましょう。
+                    </div>
+                    <button
+                      onClick={processStep5}
+                      disabled={loading}
+                      className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-xl text-sm transition disabled:bg-slate-300"
+                    >
+                      {loading ? '行動案を作成中...' : '次へ（試してみたい対応を選ぶ）'}
+                    </button>
+                  </div>
+                )}
+
+                {/* STEP 5 */}
+                {step === 5 && (
+                  <div className="space-y-5">
+                    <div className="border-b pb-3">
+                      <h2 className="text-base font-bold text-slate-800">STEP5: 試してみたい対応（行動選択）</h2>
+                      <p className="text-xs text-slate-500 mt-1">次につながる行動を選び、その結果を予測してみましょう。</p>
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-xs font-bold text-slate-600">試してみたい行動を選択</label>
+                      {learningData.step5.actionChoices.map((act, idx) => (
+                        <button
+                          key={idx}
+                          onClick={() => setLearningData(p => ({ ...p, step5: { ...p.step5, selectedAction: act } }))}
+                          className={`w-full p-3.5 text-xs text-left rounded-xl border transition ${learningData.step5.selectedAction === act ? 'bg-indigo-600 text-white font-bold border-indigo-600' : 'bg-slate-50 hover:bg-slate-100 text-slate-700'}`}
+                        >
+                          {act}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-xs font-bold text-slate-600">その行動をとると、どうなると思いますか？（結果予測）</label>
+                      <input
+                        type="text"
+                        value={learningData.step5.resultPrediction}
+                        onChange={(e) => setLearningData(p => ({ ...p, step5: { ...p.step5, resultPrediction: e.target.value } }))}
+                        placeholder="例: お互いに冷静に話ができるようになる"
+                        className="w-full p-3 border rounded-xl text-xs outline-none focus:ring-2 focus:ring-indigo-500"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-xs font-bold text-slate-600">その行動が良いと思う理由は？</label>
+                      <input
+                        type="text"
+                        value={learningData.step5.whyGoodReason}
+                        onChange={(e) => setLearningData(p => ({ ...p, step5: { ...p.step5, whyGoodReason: e.target.value } }))}
+                        placeholder="例: 自分の気持ちも相手の気持ちも大切にできるから"
+                        className="w-full p-3 border rounded-xl text-xs outline-none focus:ring-2 focus:ring-indigo-500"
+                      />
+                    </div>
+                    <button
+                      onClick={processStep6}
+                      disabled={loading || !learningData.step5.selectedAction || !learningData.step5.resultPrediction}
+                      className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-xl text-sm transition disabled:bg-slate-300"
+                    >
+                      {loading ? '最終レポートを作成中...' : '学習を完了してレポートを見る'}
+                    </button>
+                  </div>
+                )}
+
+                {/* STEP 6 */}
+                {step === 6 && (
+                  <div className="space-y-6 text-center py-4">
+                    <div className="text-4xl">🎉</div>
+                    <h2 className="text-lg font-bold text-slate-800">学習完了レポート</h2>
+                    
+                    <div className="bg-indigo-50 border border-indigo-100 p-5 rounded-2xl text-left space-y-3">
+                      <div className="text-xs font-bold text-indigo-700">【今回発揮されたあなたの強み】</div>
+                      <div className="text-sm font-bold text-indigo-900">{learningData.step6.strength}</div>
+                      <p className="text-xs text-slate-700 leading-relaxed">{learningData.step6.feedback}</p>
+                    </div>
+
+                    <button
+                      onClick={fetchScenario}
+                      className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3.5 rounded-xl text-sm transition shadow-sm"
+                    >
+                      次の新しい事例を読み込む
+                    </button>
+                  </div>
+                )}
+
               </div>
-            )}
+            </div>
+
           </div>
         )}
       </div>
