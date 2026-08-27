@@ -87,7 +87,7 @@ export default function Home() {
 
   const apiKey = process.env.NEXT_PUBLIC_GEMINI_API_KEY || process.env.GEMINI_API_KEY || '';
 
-  // STEP1: 事例読み込み（場面多様化＋選択肢6個生成）
+ // STEP1: 事例読み込み（場面多様化＋選択肢6個生成）
   const fetchScenario = async () => {
     setLoading(true);
     try {
@@ -132,7 +132,7 @@ JSON形式のみで出力してください:
           contents: [{ parts: [{ text: prompt }] }],
           generationConfig: {
             responseMimeType: 'application/json',
-            temperature: 0.9 // 多様性を高める設定
+            temperature: 0.9
           }
         })
       });
@@ -142,9 +142,9 @@ JSON形式のみで出力してください:
       const result = await res.json();
       const data = JSON.parse(result.candidates[0].content.parts[0].text);
 
-      // 取得した選択肢をシャッフル（ランダム化）する
-      const rawChoices = data.factChoices || [];
-      const shuffledChoices = shuffleArray(rawChoices);
+      // ★型を FactChoice[] と明示してシャッフル
+      const rawChoices: FactChoice[] = data.factChoices || [];
+      const shuffledChoices = shuffleArray<FactChoice>(rawChoices);
 
       setLearningData({
         scenario: {
@@ -167,6 +167,7 @@ JSON形式のみで出力してください:
     } finally {
       setLoading(false);
     }
+  
   };
 
   const toggleFact = (text: string) => {
