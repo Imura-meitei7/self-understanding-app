@@ -29,6 +29,16 @@ type HistoryLog = {
   strength: string;
 };
 
+// 配列をシャッフルするユーティリティ関数
+const shuffleArray = <T,>(array: T[]): T[] => {
+  const shuffled = [...array];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  return shuffled;
+};
+
 export default function Home() {
   const [step, setStep] = useState<number>(1);
   const [exp, setExp] = useState<number>(0);
@@ -51,7 +61,7 @@ export default function Home() {
     step5: {
       actionChoices: [] as string[],
       selectedAction: '',
-      customAction: '', // 追加：自分ならどうするかの自由記述
+      customAction: '',
       resultPrediction: '',
       whyGoodReason: ''
     },
@@ -77,7 +87,7 @@ export default function Home() {
 
   const apiKey = process.env.NEXT_PUBLIC_GEMINI_API_KEY || process.env.GEMINI_API_KEY || '';
 
-  // STEP1: 事例読み込み
+  // STEP1: 事例読み込み（場面多様化＋選択肢6個生成）
   const fetchScenario = async () => {
     setLoading(true);
     try {
@@ -91,11 +101,12 @@ export default function Home() {
 以下の条件を厳格に守り、中学生向けの事例と選択肢を1つ生成してください。
 
 【条件】
-- 中学生の日常生活（学校・給食・清掃・部活動など）の場面
+- 以下の場面カテゴリから「ランダムに1つ」を必ず選んで事例を作成してください（特定の場面に偏らないようにすること）:
+  [部活動の練習・連絡、休み時間の移動・おしゃべり、授業中のペアワーク・グループ発表、給食の配膳・片付け、委員会活動・生徒会、体育のチーム分け・試合、学校行事（文化祭・修学旅行）の準備、掃除時間]
 - 150文字〜200文字程度
 - 登場人物は2人（自分: Aさん、相手: Bさんなど）
 - 誰も悪者にせず、双方に理由がある展開にする
-- 事実（実際に起こったこと）と客観的でない意見/思い込みの選択肢を合計4つ作成する
+- 事実（実際に起こったこと）3つと、客観的でない意見/思い込み3つの「合計6つの選択肢」を作成する
 
 【出力フォーマット】
 JSON形式のみで出力してください:
@@ -106,8 +117,10 @@ JSON形式のみで出力してください:
   "factChoices": [
     { "text": "事実の選択肢1", "isFact": true },
     { "text": "事実の選択肢2", "isFact": true },
+    { "text": "事実の選択肢3", "isFact": true },
     { "text": "思い込み/感情の選択肢1", "isFact": false },
-    { "text": "思い込み/感情の選択肢2", "isFact": false }
+    { "text": "思い込み/感情の選択肢2", "isFact": false },
+    { "text": "思い込み/感情の選択肢3", "isFact": false }
   ]
 }
 `;
@@ -117,7 +130,10 @@ JSON形式のみで出力してください:
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { responseMimeType: 'application/json' }
+          generationConfig: {
+            responseMimeType: 'application/json',
+            temperature: 0.9 // 多様性を高める設定
+          }
         })
       });
 
@@ -126,12 +142,16 @@ JSON形式のみで出力してください:
       const result = await res.json();
       const data = JSON.parse(result.candidates[0].content.parts[0].text);
 
+      // 取得した選択肢をシャッフル（ランダム化）する
+      const rawChoices = data.factChoices || [];
+      const shuffledChoices = shuffleArray(rawChoices);
+
       setLearningData({
         scenario: {
           title: data.title || '行き違いの場面',
           content: data.content || '事例を取得できませんでした。',
           opponentName: data.opponentName || 'Bさん',
-          factChoices: data.factChoices || []
+          factChoices: shuffledChoices
         },
         selectedFacts: [],
         step2: { emotion: '', reason: '' },
@@ -226,7 +246,7 @@ ${learningData.scenario.content}
 
 【ルール】
 - 中学生が日常で実践しやすい具体的でポジティブな行動にする
-- 各選択肢は15〜30文字程度
+- 各選択肢は15〜25文字程度
 
 JSON形式で出力してください:
 { "actions": ["行動案1", "行動案2", "行動案3"] }
@@ -259,13 +279,12 @@ JSON形式で出力してください:
     }
   };
 
-  // STEP6レポート生成（自由記述も統合してAIへ送る）
+  // STEP6レポート生成
   const processStep6 = async () => {
     setLoading(true);
     let strengthText = '相手と自分の状況を客観的に整理できる力';
     let feedbackText = '状況や相手の気持ちを落ち着いて振り返ることができましたね！この振り返りの習慣が次の素敵な行動に繋がります。';
 
-    // 選択された行動と自由記述を合体させる
     const actionSummary = [
       learningData.step5.selectedAction ? `【選択した行動】${learningData.step5.selectedAction}` : '',
       learningData.step5.customAction ? `【自分ならではの工夫・具体案】${learningData.step5.customAction}` : ''
@@ -283,8 +302,8 @@ JSON形式で出力してください:
 
 JSON形式で出力してください:
 {
-  "strength": "強み（50文字程度）",
-  "feedback": "フィードバック文章（200文字程度）"
+  "strength": "強み（100文字程度）",
+  "feedback": "フィードバック文章（300文字程度）"
 }
 `;
 
@@ -312,7 +331,7 @@ JSON形式で出力してください:
         date: new Date().toLocaleDateString('ja-JP'),
         title: learningData.scenario.title || '振り返り学習',
         exp: 10,
-        selectedAction: actionSummary, // 自由記述も含めてログに保存
+        selectedAction: actionSummary,
         strength: strengthText
       };
 
@@ -351,8 +370,8 @@ ${historySummary}
 
 JSON形式で出力してください:
 {
-  "summary": "行動パターンの特徴（100文字程度）",
-  "overallFeedback": "温かいメッセージ（300文字程度）"
+  "summary": "行動パターンの特徴（50文字程度）",
+  "overallFeedback": "温かいメッセージ（250文字程度）"
 }
 `;
 
@@ -376,7 +395,6 @@ JSON形式で出力してください:
     }
   };
 
-  // ボタン活性化条件の判定（選択肢を選ぶか、自分ならどうするかに入力があればOK）
   const canProceedStep5 = 
     (learningData.step5.selectedAction || learningData.step5.customAction.trim() !== '') &&
     learningData.step5.resultPrediction.trim() !== '';
@@ -436,7 +454,7 @@ JSON形式で出力してください:
             </div>
           </div>
         ) : (
-          /* 2カラム表示 (PC・タブレット向け) */
+          /* 2カラム表示 */
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             
             {/* 左カラム（参照パネル） */}
@@ -696,7 +714,7 @@ JSON形式で出力してください:
                       ))}
                     </div>
 
-                    {/* 追加：自分ならどうするかの自由記述欄 */}
+                    {/* 自分ならどうするかの自由記述欄 */}
                     <div className="space-y-2 pt-1 border-t border-slate-100">
                       <label className="text-xs font-bold text-slate-600 flex items-center gap-1">
                         <span>✍️</span> 自分ならどうするか（自由記述・任意）
